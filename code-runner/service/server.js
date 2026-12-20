@@ -49,8 +49,19 @@ function releaseUid(uid) {
   else freeUids.push(uid);
 }
 
+/*
+ * Kills everything the job's user is running. Sent as that user, because
+ * hosting platforms may start containers without root's right to signal others.
+ */
 function killAll(uid) {
-  spawnSync('pkill', ['-KILL', '-U', String(uid)]);
+  spawnSync('/bin/sh', ['-c', 'kill -KILL -1'], { uid, gid: uid, env: {}, timeout: 5_000 });
+}
+
+/** The host may mount its own world-writable directories over the image's. */
+async function lockSharedDirs() {
+  for (const dir of ['/tmp', '/var/tmp', '/dev/shm']) {
+    await fs.chmod(dir, 0o755).catch((err) => console.error(`Cannot lock ${dir}: ${err.message}`));
+  }
 }
 
 function execute(cmd, { uid, cwd, input = '', timeoutMs, memoryMb }) {
@@ -202,4 +213,6 @@ if (!TOKEN) {
   console.error('RUNNER_TOKEN is required');
   process.exit(1);
 }
-server.listen(PORT, '0.0.0.0', () => console.log(`Code runner listening on ${PORT}`));
+lockSharedDirs().then(() => {
+  server.listen(PORT, '0.0.0.0', () => console.log(`Code runner listening on ${PORT}`));
+});
