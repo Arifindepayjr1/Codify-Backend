@@ -402,3 +402,17 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for backend architecture and mo
 
 ---
 
+
+
+## ☁️ Code Runner on Hosts Without a Docker Daemon
+
+By default the queue worker starts sandbox containers through the Docker socket. Platforms such as Render do not expose one, so the worker can send jobs to a separate container instead:
+
+```
+API → Redis (BullMQ) → worker → code-runner/service container → result
+```
+
+1. Deploy `code-runner/service` (it has its own Dockerfile) with `RUNNER_TOKEN` set to a random secret.
+2. On the API, set `REDIS_HOST`, `REDIS_PORT`, `CODE_RUNNER_URL`, and `CODE_RUNNER_TOKEN` (the same secret).
+
+Each job runs as its own unprivileged user with CPU, memory, process and time limits, and with network access blocked by seccomp. C and Python are supported.

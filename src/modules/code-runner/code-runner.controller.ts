@@ -48,6 +48,7 @@ export class CodeRunnerController{
     if(!body.language || !body.code){
         throw new HttpException("Missing language or Code",  HttpStatus.BAD_REQUEST);
     }
+    this.ensureSupported(body.language);
 
     const result = await this.codeRunnerService.runCode(
         body.language,
@@ -131,7 +132,14 @@ int main() {
       if (!body.language || !body.code || !body.challengeId) {
           throw new HttpException("Missing language or Code or challengeId", HttpStatus.BAD_REQUEST);
       }
+      this.ensureSupported(body.language);
 
       return this.codeRunnerService.runTestCode(body.challengeId, body.code, body.language);
+  }
+
+  private ensureSupported(language: string) {
+      if (!["c", "python"].includes(language)) {
+          throw new HttpException("Unsupported language, use 'c' or 'python'", HttpStatus.BAD_REQUEST);
+      }
   }
 }

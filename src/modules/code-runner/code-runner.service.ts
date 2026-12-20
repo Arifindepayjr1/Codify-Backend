@@ -10,9 +10,9 @@ export class CodeRunnerService{
         private prismaService: PrismaService,
     ) { }
   
-  async runCode(langauge: string ,code: string , input?: string){
-    const job = await this.queueService.addJob("run-code" , {
-        langauge,
+  async runCode(language: string ,code: string , input?: string){
+    const job = await this.queueService.addJob("run-code", {
+        language,
         code,
         input: input ?? "",
     }) 
@@ -46,7 +46,7 @@ export class CodeRunnerService{
      }
     }
     
-    async runTestCode(challengeId: number, code: string, langauge: string) {
+    async runTestCode(challengeId: number, code: string, language: string) {
         const testCases = await this.prismaService.testCase.findMany({
             where: {
                 challenge_id: challengeId
@@ -62,7 +62,7 @@ export class CodeRunnerService{
 
         const job = await this.queueService.addJob("test-code", {
             code,
-            langauge,
+            language,
             testCases,
         });
         

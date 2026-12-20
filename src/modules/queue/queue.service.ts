@@ -18,7 +18,11 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     }
 
     async addJob(name: string, data: any) {
-        return await this.queue.add(name, data);
+        return await this.queue.add(name, data, {
+            // Keep finished jobs long enough to poll, without filling Redis.
+            removeOnComplete: { age: 3600, count: 500 },
+            removeOnFail: { age: 3600, count: 500 },
+        });
     }
 
     async getJob(jobId: string) {

@@ -5,6 +5,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { v4 as uuidv4 } from "uuid";
 import { ConfigService } from "@nestjs/config";
+import { RemoteRunnerClient } from "./remote-runner.client";
 import type { TestCodeResult } from "./interfaces/test-code-result.interface";
 
 type Language = "python" | "c";
@@ -29,7 +30,10 @@ export class CodeRunnerProcessor implements OnModuleInit {
     private worker!: Worker;
     private docker: Docker;
 
-    constructor(private configService: ConfigService) {
+    constructor(
+        private configService: ConfigService,
+        private remoteRunner: RemoteRunnerClient,
+    ) {
         const hasRedisHost = configService.get("REDIS_HOST") != null;
         this.docker = hasRedisHost
             ? new Docker({ socketPath: "/var/run/docker.sock" })
@@ -40,6 +44,11 @@ export class CodeRunnerProcessor implements OnModuleInit {
         this.worker = new Worker(
             "codifyQueue",
             async (job) => {
+                if (this.remoteRunner.enabled) {
+                    return job.name === "test-code"
+                        ? this.processRemoteTestJob(job)
+                        : this.processRemoteJob(job);
+                }
                 if (job.name === "test-code") {
                     return this.processTestJob(job);
                 }
@@ -270,6 +279,48 @@ export class CodeRunnerProcessor implements OnModuleInit {
         } finally {
             this.cleanupFiles(filename, path.join(codeDir, outBinary));
         }
+    }
+
+    // Remote runner: same results as above, without needing a Docker daemon
+
+    private async processRemoteTestJob(job: any) {
+        const { language, code, testCases }: { language: Language; code: string; testCases: any[] } = job.data;
+        const results: TestCodeResult[] = [];
+
+        // Batches keep each request short, even when every test case times out.
+        for (let i = 0; i < testCases.length; i += 20) {
+            const batch = testCases.slice(i, i + 20);
+            const runs = await this.remoteRunner.execute(language, code, batch.map(tc => tc.input), 5_000);
+
+            batch.forEach((tc, index) => {
+                const { status, output } = runs[index];
+                const testStatus = status === "success" ? "ACCEPTED"
+                    : status === "timeout" ? "TIME_LIMIT_EXCEEDED"
+                    : "RUNTIME_ERROR";
+                const actual = status === "timeout" ? "" : output;
+
+                results.push({
+                    testCasesId: tc.id,
+                    passed: testStatus === "ACCEPTED" && actual === tc.expected_output.trim(),
+                    status: testStatus,
+                    actualOutput: actual,
+                    expectedOutput: tc.expected_output,
+                });
+            });
+        }
+
+        return { results };
+    }
+
+    private async processRemoteJob(job: any) {
+        const { language, code, input }: { language: Language; code: string; input?: string } = job.data;
+        const [{ status, output }] = await this.remoteRunner.execute(language, code, [input ?? ""], 10_000);
+
+        if (status === "timeout") {
+            return { stdout: "Time limit exceeded (10s)", status: "timeout" };
+        }
+        // Local mode also returns compiler and runtime errors as output.
+        return { stdout: output, status: "success" };
     }
 
     // Utils 
