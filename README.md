@@ -4,6 +4,12 @@
 
 Write C or Python in the browser, run it in an isolated sandbox, and check it against test cases. No signup needed. The servers are on free plans and sleep when idle, so the first run can take a minute or two.
 
+<img src="docs/codify-tests.webp" width="100%" alt="A C program that adds two numbers, with 4 of 4 tests passed">
+
+An endless loop is stopped after 10 seconds:
+
+<img src="docs/codify-loop.webp" width="100%" alt="An infinite loop stopped with the message Time limit exceeded (10s)">
+
 | | Link |
 |---|---|
 | Web page | https://codify-code-runner.vercel.app ([source](https://github.com/Arifindepayjr1/Codify-Code-Runner-Sample)) |
@@ -37,8 +43,8 @@ Make sure you have the following installed:
 1. Clone the project
 
 ```bash
-git clone https://github.com/JamJam126/Codify-Backend.git
-cd EduAI-GitHub-Assistant-Backend
+git clone https://github.com/Arifindepayjr1/Codify-Backend.git
+cd Codify-Backend
 ```
 
 1. Install project dependencies:
@@ -326,14 +332,25 @@ pnpm test:watch
 
 ## 🧪 Testing Code Runner
 
+The code runner needs an account. Sign up and copy the `access_token` from the response:
+
+```bash
+curl -X POST http://localhost:3000/auth/signup \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Student", "email": "student@example.com", "password": "change-me-123"}'
+
+TOKEN="paste the access_token here"
+```
+
 Submit a code execution job:
 
 ```bash
 curl -X POST http://localhost:3000/code-runner/run \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "language": "c",
-    "code": "#include \nint main() {\n    printf(\"Hello World!\\n\");\n    return 0;\n}"
+    "code": "#include <stdio.h>\nint main() {\n    printf(\"Hello World!\\n\");\n    return 0;\n}"
   }'
 ```
 
@@ -346,10 +363,11 @@ Expected response:
 }
 ```
 
-Check job status:
+Check job status, using the `jobId` you received:
 
 ```bash
-curl http://localhost:3000/code-runner/status/1
+curl http://localhost:3000/code-runner/status/1 \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 Expected response:
