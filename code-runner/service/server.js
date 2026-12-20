@@ -57,6 +57,25 @@ function killAll(uid) {
   spawnSync('/bin/sh', ['-c', 'kill -KILL -1'], { uid, gid: uid, env: {}, timeout: 5_000 });
 }
 
+async function hasProcesses(uid) {
+  for (const pid of await fs.readdir('/proc')) {
+    if (!/^\d+$/.test(pid)) continue;
+    const status = await fs.readFile(`/proc/${pid}/status`, 'utf8').catch(() => '');
+    if (status.includes(`\nUid:\t${uid}\t`)) return true;
+  }
+  return false;
+}
+
+/** Dead processes count towards the uid's limit until init has reaped them. */
+async function clearProcesses(uid) {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    killAll(uid);
+    if (!(await hasProcesses(uid))) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  console.error(`Processes of uid ${uid} are still present`);
+}
+
 /** The host may mount its own world-writable directories over the image's. */
 async function lockSharedDirs() {
   for (const dir of ['/tmp', '/var/tmp', '/dev/shm']) {
@@ -145,7 +164,7 @@ async function runJob({ language, code, inputs, timeoutMs }) {
     }
     return results;
   } finally {
-    killAll(uid);
+    await clearProcesses(uid).catch((err) => console.error(err));
     await fs.rm(cwd, { recursive: true, force: true }).catch(() => {});
     releaseUid(uid);
   }
