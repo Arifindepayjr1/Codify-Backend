@@ -3,6 +3,8 @@ import { CodeRunnerService } from "./code-runner.service";
 import { CodeRunnerDto } from "./dto/run-code.dto";
 import { ApiBearerAuth, ApiBody, ApiExtraModels, ApiOperation, ApiParam, ApiResponse, ApiTags, getSchemaPath } from "@nestjs/swagger";
 import { JwtAuthGuard } from "src/common/guards/jwt-auth.guard";
+import { CurrentUser } from "src/common/decorators/current-user.decorator";
+import { CurrentUserDto } from "../auth/dto/current-user.dto";
 import { JobSuccessDto } from "./dto/job-success.dto";
 import { JobFailureDto } from "./dto/job-failure.dto";
 import { JobQueueDto } from "./dto/job-queue.dto";
@@ -43,7 +45,7 @@ export class CodeRunnerController{
                  The response includes the unique jobId assigned to this job and the current state which will be queue until the job starts executing.`,
         status: 201
     })
-  async runCode(@Body() body: CodeRunnerDto ){
+  async runCode(@Body() body: CodeRunnerDto, @CurrentUser() user: CurrentUserDto){
 
     if(!body.language || !body.code){
         throw new HttpException("Missing language or Code",  HttpStatus.BAD_REQUEST);
@@ -51,6 +53,7 @@ export class CodeRunnerController{
     this.ensureSupported(body.language);
 
     const result = await this.codeRunnerService.runCode(
+        user.id,
         body.language,
         body.code,
         body.input,
@@ -91,9 +94,9 @@ export class CodeRunnerController{
             ]
         }
     })
-  async getStatus(@Param("id") id: string){
+  async getStatus(@Param("id") id: string, @CurrentUser() user: CurrentUserDto){
     try{
-        return await this.codeRunnerService.getJobStatus(id);
+        return await this.codeRunnerService.getJobStatus(id, user.id);
     }catch(error){
         throw new HttpException("Job Not Found" , HttpStatus.NOT_FOUND);
     }
@@ -128,13 +131,13 @@ int main() {
         type: JobQueueDto,
         description: "Job queued for test execution"
     })
-  async testCode(@Body() body: TestCodeDto){
+  async testCode(@Body() body: TestCodeDto, @CurrentUser() user: CurrentUserDto){
       if (!body.language || !body.code || !body.challengeId) {
           throw new HttpException("Missing language or Code or challengeId", HttpStatus.BAD_REQUEST);
       }
       this.ensureSupported(body.language);
 
-      return this.codeRunnerService.runTestCode(body.challengeId, body.code, body.language);
+      return this.codeRunnerService.runTestCode(user.id, body.challengeId, body.code, body.language);
   }
 
   private ensureSupported(language: string) {

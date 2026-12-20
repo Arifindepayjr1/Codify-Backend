@@ -10,8 +10,9 @@ export class CodeRunnerService{
         private prismaService: PrismaService,
     ) { }
   
-  async runCode(language: string ,code: string , input?: string){
+  async runCode(userId: number, language: string, code: string, input?: string){
     const job = await this.queueService.addJob("run-code", {
+        userId,
         language,
         code,
         input: input ?? "",
@@ -22,9 +23,10 @@ export class CodeRunnerService{
     }
   }
 
-  async getJobStatus(id: string){
+  async getJobStatus(id: string, userId: number){
      const job = await this.queueService.getJob(id);
-     if(!job){
+     // Job ids are sequential, so only the owner may read a job.
+     if(!job || job.data.userId !== userId){
         throw new Error("Job Not Found");
      }
 
@@ -46,7 +48,7 @@ export class CodeRunnerService{
      }
     }
     
-    async runTestCode(challengeId: number, code: string, language: string) {
+    async runTestCode(userId: number, challengeId: number, code: string, language: string) {
         const testCases = await this.prismaService.testCase.findMany({
             where: {
                 challenge_id: challengeId
@@ -61,6 +63,7 @@ export class CodeRunnerService{
         }
 
         const job = await this.queueService.addJob("test-code", {
+            userId,
             code,
             language,
             testCases,
