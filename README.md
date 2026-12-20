@@ -1,5 +1,14 @@
 # Codify - Backend
 
+**🔗 Live demo: [codify-code-runner.vercel.app](https://codify-code-runner.vercel.app)**
+
+Write C or Python in the browser, run it in an isolated sandbox, and check it against test cases. No signup needed. The servers are on free plans and sleep when idle, so the first run can take a minute or two.
+
+| | Link |
+|---|---|
+| Web page | https://codify-code-runner.vercel.app ([source](https://github.com/Arifindepayjr1/Codify-Code-Runner-Sample)) |
+| API docs | https://codify-backend-71pi.onrender.com/api |
+
 This repository contains the full backend system for Codify.
 It includes user authentication and management, assignment handling, GitHub integration, code execution, AI evaluation, and all supporting modules, built with NestJS, Prisma, and PostgreSQL.
 
